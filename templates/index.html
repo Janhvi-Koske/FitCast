@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fit Cast</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gwendolyn:wght@700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      background-color: #2B0106; color: #fff;
+      font-family: Arial, sans-serif;
+    }
+    .container {
+      height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: space-evenly;
+      padding: 20px 30px;
+    }
+    .app-name {
+      font-family: 'Gwendolyn', cursive;
+      font-size: 120px; color: white;
+      margin-bottom: 10px; line-height: 1.1;
+    }
+    .location-input {
+      margin-top: 10px; margin-bottom: 10px;
+    }
+    .location-input input {
+      width: 840px; padding: 14px; font-size: 19px;
+      border-radius: 12px; border: none;
+      outline: none; background-color: #fff; color: #000;
+    }
+    .location-input button {
+      padding: 14px 26px; font-size: 19px;
+      margin-top: 12px; border-radius: 12px;
+      border: none; cursor: pointer;
+      background-color: #ffcccc; color: #2B0106;
+      font-weight: bold;
+    }
+    .info-cards {
+      display: flex; justify-content: center;
+      align-items: center; gap: 60px; margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .info-card {
+      background-color: #efcfcf; padding: 26px;
+      border-radius: 14px; width: 360px; min-height: 160px;
+      box-shadow: 0 6px 20px rgba(255, 255, 255, 0.25);
+      text-align: center; color: #000;
+    }
+    .info-card h3 {
+      margin-bottom: 14px; font-size: 32px; color: #000;
+    }
+    .info-card p {
+      font-size: 28px; color: #000; font-weight: bold;
+    }
+    .ootd-label {
+      font-size: 28px; margin: 16px 0; color: #ffcccc;
+    }
+    .ootd-container {
+      display: flex; justify-content: center;
+      align-items: flex-end; gap: 30px; flex-wrap: wrap;
+    }
+    .ootd-card {
+      width: 184px; height: 250px; border-radius: 14px;
+      overflow: hidden; box-shadow: 0 6px 14px rgba(255, 255, 255, 0.25);
+      transition: transform 0.3s; opacity: 0.5; cursor: pointer;
+    }
+    .ootd-card.active {
+      transform: scale(1.2); opacity: 1; z-index: 10;
+    }
+    .ootd-card img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+
+    @media (max-width: 768px) {
+      .app-name { font-size: 66px; }
+      .location-input input { width: 95%; }
+      .info-cards { flex-direction: column; align-items: center; gap: 20px; }
+      .ootd-container { gap: 12px; }
+      .ootd-card { width: 108px; height: 156px; }
+      .info-card { width: 90%; height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="app-name">Fit Cast</div>
+    <div class="location-input">
+      <input type="text" id="location" placeholder="Enter your location..." />
+      <button id="get-weather">Get AI Forecast</button>
+    </div>
+
+    <div class="info-cards">
+      <div class="info-card" id="weather-card">
+        <h3>Current Temperature</h3>
+        <p id="weather-text">🌡️ 0°C</p>
+      </div>
+      <div class="info-card" id="prediction-card">
+        <h3>Predicted Temperature</h3>
+        <p id="predicted-text">🌡️ 0°C</p>
+      </div>
+    </div>
+
+    <div class="ootd-label">Outfit Recommendations :-</div>
+    <div class="ootd-container"></div>
+  </div>
+
+  <script>
+    const apiKey = '9932dbad3d667796f8d1047f70fd904b';
+    const getWeatherButton = document.getElementById('get-weather');
+    const locationInput = document.getElementById('location');
+    const weatherText = document.getElementById('weather-text');
+    const predictedText = document.getElementById('predicted-text');
+    const ootdContainer = document.querySelector('.ootd-container');
+
+    const outfits = {
+      cold: [
+        "/static/outfit1cold.png",
+        "/static/outfit2cold.png",
+        "/static/outfit3cold.png",
+        "/static/outfit4cold.png",
+        "/static/outfit5cold.png"
+      ],
+      mild: [
+        "/static/outfit1mild.png",
+        "/static/outfit2mild.png",
+        "/static/outfit3mild.png",
+        "/static/outfit4mild.png",
+        "/static/outfit5mild.png"
+      ],
+      hot: [
+        "/static/outfit1hot.png",
+        "/static/outfit2hot.png",
+        "/static/outfit3hot.png",
+        "/static/outfit4hot.png",
+        "/static/outfit5hot.png"
+      ]
+    };
+
+    function updateOOTDCarousel(images) {
+      ootdContainer.innerHTML = '';
+      images.forEach((url, index) => {
+        const card = document.createElement('div');
+        card.className = 'ootd-card';
+        if (index === 2) card.classList.add('active');
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = `Outfit ${index + 1}`;
+        card.appendChild(img);
+        ootdContainer.appendChild(card);
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.ootd-card').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+        });
+      });
+    }
+
+    async function fetchWeather(city) {
+      if (!city) {
+        alert("⚠️ Please enter a location.");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
+        );
+        const data = await response.json();
+
+        if (data.cod !== 200) {
+          weatherText.textContent = `❌ ${data.message}`;
+          return;
+        }
+
+        const currentTemp = data.main.temp;
+        weatherText.textContent = `🌡️ ${currentTemp}°C`;
+
+        const predictRes = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `temperature=${currentTemp}`
+        });
+
+        const result = await predictRes.json();
+        const predictedTemp = result.prediction.toFixed(2);
+        predictedText.textContent = `🌡️ ${predictedTemp}°C`;
+
+        let selectedOutfits;
+        if (predictedTemp < 15) {
+          selectedOutfits = outfits.cold;
+        } else if (predictedTemp <= 25) {
+          selectedOutfits = outfits.mild;
+        } else {
+          selectedOutfits = outfits.hot;
+        }
+
+        updateOOTDCarousel(selectedOutfits);
+      } catch (error) {
+        weatherText.textContent = "❌ Error fetching weather.";
+        predictedText.textContent = "❌ Prediction failed.";
+        console.error(error);
+      }
+    }
+
+    getWeatherButton.addEventListener('click', () => {
+      const city = locationInput.value.trim();
+      fetchWeather(city);
+    });
+
+    locationInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        fetchWeather(locationInput.value.trim());
+      }
+    });
+
+    updateOOTDCarousel(outfits.mild);
+  </script>
+</body>
+</html>
